@@ -1,0 +1,97 @@
+specVersion: 0.0.7
+description: BlockCoop Mezo protocol analytics
+repository: https://github.com/example/blockcoop-mezo
+schema:
+  file: ./schema.graphql
+
+dataSources:
+  - kind: ethereum/contract
+    name: BlockCoopVault
+    network: mezo-testnet
+    source:
+      address: "0x0000000000000000000000000000000000000001"
+      abi: BlockCoopVault
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - ProtocolMetric
+        - Member
+        - DebtEvent
+      abis:
+        - name: BlockCoopVault
+          file: ./abis/BlockCoopVault.json
+      eventHandlers:
+        - event: NativeDeposited(indexed address,uint256,uint256)
+          handler: handleNativeDeposited
+        - event: WrappedDeposited(indexed address,uint256,uint256)
+          handler: handleWrappedDeposited
+        - event: CollateralWithdrawn(indexed address,uint256,uint256,uint256)
+          handler: handleCollateralWithdrawn
+        - event: CreditLimitUpdated(indexed address,uint256,uint256,indexed address)
+          handler: handleCreditLimitUpdated
+        - event: Borrowed(indexed address,uint256,uint256,uint256)
+          handler: handleBorrowed
+        - event: Repaid(indexed address,uint256,uint256,uint256,uint256)
+          handler: handleRepaid
+        - event: YieldClaimed(indexed address,uint256)
+          handler: handleYieldClaimed
+        - event: ReserveContributionAllocated(indexed address,uint256)
+          handler: handleReserveContributionAllocated
+        - event: DefaultCovered(indexed address,uint256)
+          handler: handleDefaultCovered
+      file: ./src/mapping.ts
+
+  - kind: ethereum/contract
+    name: ReserveFund
+    network: mezo-testnet
+    source:
+      address: "0x0000000000000000000000000000000000000002"
+      abi: ReserveFund
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - ProtocolMetric
+        - ReserveEvent
+      abis:
+        - name: ReserveFund
+          file: ./abis/ReserveFund.json
+      eventHandlers:
+        - event: YieldDeposited(indexed address,uint256)
+          handler: handleYieldDeposited
+        - event: LossCovered(indexed address,uint256)
+          handler: handleLossCovered
+        - event: ReserveWithdrawn(indexed address,uint256)
+          handler: handleReserveWithdrawn
+      file: ./src/mapping.ts
+
+  - kind: ethereum/contract
+    name: CoopGovernor
+    network: mezo-testnet
+    source:
+      address: "0x0000000000000000000000000000000000000003"
+      abi: CoopGovernor
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.7
+      language: wasm/assemblyscript
+      entities:
+        - Proposal
+      abis:
+        - name: CoopGovernor
+          file: ./abis/CoopGovernor.json
+      eventHandlers:
+        - event: ProposalCreated(indexed uint256,indexed uint8,indexed address,address,uint256,uint256,uint256,string)
+          handler: handleProposalCreated
+        - event: VoteCast(indexed uint256,indexed address,bool)
+          handler: handleVoteCast
+        - event: ProposalExecuted(indexed uint256,indexed address)
+          handler: handleProposalExecuted
+      file: ./src/mapping.ts
+

@@ -1,0 +1,22 @@
+{
+  "name": "blockcoop-mezo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BlockCoop Mezo hackathon protocol scaffold",
+  "scripts": {
+    "compile": "hardhat compile",
+    "clean": "hardhat clean",
+    "simulate:borrow": "node scripts/tenderly/simulate-borrow-edge-case.js",
+    "simulate:default": "node scripts/tenderly/simulate-default-stress.js",
+    "simulate:reserve": "node scripts/tenderly/simulate-reserve-depletion.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.5",
+    "hardhat": "^2.24.1"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.2.0"
+  }
+}
+

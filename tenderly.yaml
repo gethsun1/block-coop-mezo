@@ -1,0 +1,32 @@
+project:
+  name: blockcoop-mezo
+  chainId: 31611
+  network: mezo-testnet
+  rpc:
+    primary: ${TENDERLY_NODE_RPC_URL}
+    fallback: ${SPECTRUM_MEZO_TESTNET_RPC}
+
+contracts:
+  vault: ${BLOCKCOOP_VAULT_ADDRESS}
+  reserveFund: ${BLOCKCOOP_RESERVE_ADDRESS}
+  governor: ${BLOCKCOOP_GOVERNOR_ADDRESS}
+
+scenarios:
+  borrowEdgeCase:
+    script: ./scripts/tenderly/simulate-borrow-edge-case.js
+    purpose: Validate borrow reverts near credit-cap or max-LTV boundaries.
+  defaultStress:
+    script: ./scripts/tenderly/simulate-default-stress.js
+    purpose: Simulate reserve-backed write-offs after severe member defaults.
+  reserveDepletion:
+    script: ./scripts/tenderly/simulate-reserve-depletion.js
+    purpose: Ensure reserve withdrawals fail once the insurance buffer is exhausted.
+
+monitors:
+  - name: reserve-balance-floor
+    contract: ${BLOCKCOOP_RESERVE_ADDRESS}
+    condition: balance below operating threshold
+  - name: borrow-failure-spike
+    contract: ${BLOCKCOOP_VAULT_ADDRESS}
+    condition: repeated borrow reverts within 15 minutes
+

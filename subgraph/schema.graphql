@@ -1,0 +1,63 @@
+type ProtocolMetric @entity {
+  id: ID!
+  totalValueLocked: BigInt!
+  totalPrincipalBorrowed: BigInt!
+  totalMUSDMinted: BigInt!
+  totalInterestCollected: BigInt!
+  totalReserveAllocated: BigInt!
+  reserveBalance: BigInt!
+  updatedAt: BigInt!
+  updatedBlock: BigInt!
+}
+
+type Member @entity {
+  id: ID!
+  shares: BigInt!
+  nativeCollateral: BigInt!
+  wrappedCollateral: BigInt!
+  normalizedCollateral: BigInt!
+  creditLimit: BigInt!
+  principalDebt: BigInt!
+  accruedInterest: BigInt!
+  pendingYield: BigInt!
+  availableCredit: BigInt!
+  updatedAt: BigInt!
+}
+
+type DebtEvent @entity {
+  id: ID!
+  member: Member!
+  eventType: String!
+  amount: BigInt!
+  principalPaid: BigInt!
+  interestPaid: BigInt!
+  fixedRateBps: BigInt
+  reserveContribution: BigInt
+  blockNumber: BigInt!
+  timestamp: BigInt!
+  txHash: Bytes!
+}
+
+type ReserveEvent @entity {
+  id: ID!
+  eventType: String!
+  amount: BigInt!
+  recipient: Bytes
+  timestamp: BigInt!
+  txHash: Bytes!
+}
+
+type Proposal @entity {
+  id: ID!
+  proposer: Bytes!
+  target: Bytes!
+  value: BigInt!
+  kind: String!
+  startTime: BigInt!
+  endTime: BigInt!
+  forVotes: BigInt!
+  againstVotes: BigInt!
+  executed: Boolean!
+  description: String!
+}
+
