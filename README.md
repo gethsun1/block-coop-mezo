@@ -1,7 +1,7 @@
 
 ---
 
-# # BlockCoop Mezo: The Bitcoin-Native Sacco
+# BlockCoop Mezo: The Bitcoin-Native Sacco
 
 **BlockCoop Mezo** is a decentralized savings and credit cooperative (Sacco) protocol built natively on the **Mezo Network**. It transforms static Bitcoin holdings into productive communal capital, offering members low-interest, self-custodial credit at a fixed **1.0% APR**.
 
@@ -9,7 +9,7 @@ By combining the trust-minimized security of Bitcoin with the collaborative powe
 
 ---
 
-## ## 🏗 System Architecture
+## 🏗 System Architecture
 
 ```mermaid
 graph TD
@@ -40,7 +40,7 @@ graph TD
 
 ---
 
-## ## 🌟 Key Features
+## 🌟 Key Features
 
 ### **For Members (Mobile Retail Persona)**
 * **Invisible Banking:** A simplified "Member-First" UI focused on "Instant Funds" rather than complex DeFi jargon.
@@ -56,7 +56,7 @@ graph TD
 
 ---
 
-## ## 🛡 Protocol Rigor & Security
+## 🛡 Protocol Rigor & Security
 
 * **Gas Compensation Buffer:** Implements a mandatory 200 MUSD 'Liquidation Reserve' per borrow, native to Mezo’s architectural requirements.
 * **Oracle Circuit Breaker:** Enforces strict staleness checks on BTC price feeds to prevent mispricing during network congestion.
@@ -65,7 +65,7 @@ graph TD
 
 ---
 
-## ## 🛠 Tech Stack
+## 🛠 Tech Stack
 
 * **Blockchain:** Mezo Testnet (Bitcoin-native EVM).
 * **Smart Contracts:** Solidity (Hardhat/Foundry).
@@ -75,7 +75,7 @@ graph TD
 
 ---
 
-## ## 🚀 Quick Start
+## 🚀 Quick Start
 
 ### **1. Smart Contract Development**
 ```bash
@@ -106,7 +106,7 @@ flutter build web --release
 
 ---
 
-## ## 🌍 The "Bank on Bitcoin" Impact
+## 🌍 The "Bank on Bitcoin" Impact
 
 BlockCoop Mezo solves the **"Lazy Bitcoin"** problem. In emerging markets where bank interest rates can exceed 20%, BlockCoop provides a revolutionary alternative:
 
