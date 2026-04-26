@@ -16,6 +16,7 @@ interface IVault {
         uint256 lastAccruedAt;
     }
 
+    event CoopJoined(address indexed member, uint256 joinedAt);
     event NativeDeposited(address indexed member, uint256 amount, uint256 sharesMinted);
     event WrappedDeposited(address indexed member, uint256 amount, uint256 sharesMinted);
     event CollateralWithdrawn(
@@ -38,6 +39,8 @@ interface IVault {
     event DefaultCovered(address indexed member, uint256 amountCovered);
 
     function depositNative() external payable;
+
+    function joinCoop() external;
 
     function depositWrapped(uint256 amount) external;
 
@@ -66,5 +69,6 @@ interface IVault {
     function totalValueLocked() external view returns (uint256);
 
     function isActiveMember(address member) external view returns (bool);
-}
 
+    function joinedCoopAt(address member) external view returns (uint256);
+}

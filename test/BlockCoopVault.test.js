@@ -8,6 +8,7 @@ describe("BlockCoopVault", function () {
   const BTC_PRICE = ethers.parseEther("100000");
   const YEAR = 365 * 24 * 60 * 60;
   const SMALL_TOLERANCE = ethers.parseEther("0.0001");
+  const GAS_COMPENSATION = ethers.parseEther("200");
 
   async function deployVaultFixture() {
     const [owner, governor, treasury, member, liquidator, outsider] = await ethers.getSigners();
@@ -66,6 +67,7 @@ describe("BlockCoopVault", function () {
 
   async function depositAndApproveCredit(fixture, creditLimit = ethers.parseEther("50000")) {
     const { member, governor, vault } = fixture;
+    await vault.connect(member).joinCoop();
     await vault.connect(member).depositWrapped(ONE_BTC);
     await vault.connect(governor).setCreditLimit(member.address, creditLimit);
   }
@@ -87,6 +89,40 @@ describe("BlockCoopVault", function () {
     expect(await vault.totalValueLocked()).to.equal(BTC_PRICE);
   });
 
+  it("allows native deposits through depositNative without triggering reentrancy guard", async function () {
+    const { member, vault } = await loadFixture(deployVaultFixture);
+
+    await expect(vault.connect(member).depositNative({ value: ethers.parseEther("1") }))
+      .to.emit(vault, "NativeDeposited")
+      .withArgs(member.address, ethers.parseEther("1"), ethers.parseEther("1"));
+
+    const position = await vault.getPosition(member.address);
+    expect(position.nativeCollateral).to.equal(ethers.parseEther("1"));
+    expect(position.shares).to.equal(ethers.parseEther("1"));
+  });
+
+  it("allows native deposits through receive()", async function () {
+    const { member, vault } = await loadFixture(deployVaultFixture);
+
+    await expect(member.sendTransaction({ to: vault.target, value: ethers.parseEther("0.5") }))
+      .to.emit(vault, "NativeDeposited")
+      .withArgs(member.address, ethers.parseEther("0.5"), ethers.parseEther("0.5"));
+
+    const position = await vault.getPosition(member.address);
+    expect(position.nativeCollateral).to.equal(ethers.parseEther("0.5"));
+  });
+
+  it("records coop membership through joinCoop for the dashboard flow", async function () {
+    const { member, vault } = await loadFixture(deployVaultFixture);
+
+    await expect(vault.connect(member).joinCoop())
+      .to.emit(vault, "CoopJoined")
+      .withArgs(member.address, anyValue);
+
+    expect(await vault.isActiveMember(member.address)).to.equal(true);
+    expect(await vault.joinedCoopAt(member.address)).to.be.greaterThan(0);
+  });
+
   it("allows borrowing within the approved credit limit", async function () {
     const fixture = await loadFixture(deployVaultFixture);
     const { member, musd, vault } = fixture;
@@ -97,14 +133,46 @@ describe("BlockCoopVault", function () {
 
     await expect(vault.connect(member).borrow(borrowAmount))
       .to.emit(vault, "Borrowed")
-      .withArgs(member.address, borrowAmount, 100n, borrowAmount);
+      .withArgs(member.address, borrowAmount, 100n, borrowAmount + GAS_COMPENSATION);
 
     const [principalDebt, accruedInterest, totalDebt] = await vault.debtOf(member.address);
-    expect(principalDebt).to.equal(borrowAmount);
+    expect(principalDebt).to.equal(borrowAmount + GAS_COMPENSATION);
     expect(accruedInterest).to.equal(0);
-    expect(totalDebt).to.equal(borrowAmount);
+    expect(totalDebt).to.equal(borrowAmount + GAS_COMPENSATION);
     expect(await musd.balanceOf(member.address)).to.equal(borrowAmount);
-    expect(await vault.availableCredit(member.address)).to.equal(ethers.parseEther("10000"));
+    expect(await musd.balanceOf(vault.target)).to.be.closeTo(GAS_COMPENSATION, SMALL_TOLERANCE);
+    expect(await vault.availableCredit(member.address)).to.equal(ethers.parseEther("9800"));
+  });
+
+  it("requires joining the coop before governance can approve credit", async function () {
+    const fixture = await loadFixture(deployVaultFixture);
+    const { member, governor, vault } = fixture;
+
+    await expect(vault.connect(governor).setCreditLimit(member.address, ethers.parseEther("50000"))).to.be.revertedWith(
+      "BlockCoopVault: coop not joined"
+    );
+  });
+
+  it("requires joining the coop before borrowing", async function () {
+    const fixture = await loadFixture(deployVaultFixture);
+    const { member, vault } = fixture;
+
+    await vault.connect(member).depositWrapped(ONE_BTC);
+    await expect(vault.connect(member).borrow(ethers.parseEther("1"))).to.be.revertedWith(
+      "BlockCoopVault: coop not joined"
+    );
+  });
+
+  it("requires a registered Mezo passport before borrowing", async function () {
+    const fixture = await loadFixture(deployVaultFixture);
+    const { member, passport, vault } = fixture;
+
+    await depositAndApproveCredit(fixture, ethers.parseEther("50000"));
+    await passport.setRegistered(member.address, false);
+
+    await expect(vault.connect(member).borrow(ethers.parseEther("1"))).to.be.revertedWith(
+      "BlockCoopVault: member not verified"
+    );
   });
 
   it("reverts when borrowing above the coop-approved or collateral-backed limit", async function () {
@@ -131,10 +199,10 @@ describe("BlockCoopVault", function () {
     await expect(vault.connect(member).repay(repayAmount)).to.emit(vault, "Repaid");
 
     const [principalDebt, accruedInterest, totalDebt] = await vault.debtOf(member.address);
-    expect(principalDebt).to.be.closeTo(ethers.parseEther("30000"), SMALL_TOLERANCE);
+    expect(principalDebt).to.be.closeTo(ethers.parseEther("30200"), SMALL_TOLERANCE);
     expect(accruedInterest).to.equal(0);
-    expect(totalDebt).to.be.closeTo(ethers.parseEther("30000"), SMALL_TOLERANCE);
-    expect(await musd.balanceOf(vault.target)).to.be.lessThan(SMALL_TOLERANCE);
+    expect(totalDebt).to.be.closeTo(ethers.parseEther("30200"), SMALL_TOLERANCE);
+    expect(await musd.balanceOf(vault.target)).to.be.closeTo(GAS_COMPENSATION, SMALL_TOLERANCE);
     expect(await reserveFund.availableReserves()).to.be.lessThan(SMALL_TOLERANCE);
   });
 
@@ -150,17 +218,19 @@ describe("BlockCoopVault", function () {
     await time.increase(YEAR);
 
     const [principalDebt, accruedInterest, totalDebt] = await vault.debtOf(member.address);
-    expect(principalDebt).to.equal(principal);
-    expect(accruedInterest).to.be.closeTo(ethers.parseEther("365"), SMALL_TOLERANCE);
-    expect(totalDebt).to.be.closeTo(ethers.parseEther("36865"), SMALL_TOLERANCE);
+    expect(principalDebt).to.equal(principal + GAS_COMPENSATION);
+    expect(accruedInterest).to.be.closeTo(ethers.parseEther("367"), SMALL_TOLERANCE);
+    expect(totalDebt).to.be.closeTo(ethers.parseEther("37067"), SMALL_TOLERANCE);
 
-    await musd.mint(member.address, ethers.parseEther("365"));
+    const memberBalanceBeforeRepay = await musd.balanceOf(member.address);
+    const mintTopUp = totalDebt - memberBalanceBeforeRepay;
+    await musd.mint(member.address, mintTopUp);
     await musd.connect(member).approve(vault.target, totalDebt);
 
     await expect(vault.connect(member).repay(totalDebt)).to.emit(vault, "ReserveContributionAllocated");
 
-    expect(await reserveFund.availableReserves()).to.be.closeTo(ethers.parseEther("73"), SMALL_TOLERANCE);
-    expect(await vault.totalInterestCollected()).to.be.closeTo(ethers.parseEther("365"), SMALL_TOLERANCE);
+    expect(await reserveFund.availableReserves()).to.be.closeTo(ethers.parseEther("73.4"), SMALL_TOLERANCE);
+    expect(await vault.totalInterestCollected()).to.be.closeTo(ethers.parseEther("367"), SMALL_TOLERANCE);
 
     const debtAfter = await vault.debtOf(member.address);
     expect(debtAfter[0]).to.be.lessThan(SMALL_TOLERANCE);
@@ -206,5 +276,35 @@ describe("BlockCoopVault", function () {
     expect(await wrappedBtc.balanceOf(liquidator.address)).to.equal(ONE_BTC);
     expect(await vault.totalWrappedCollateral()).to.equal(0);
     expect(await vault.totalOutstandingPrincipal()).to.equal(0);
+  });
+
+  it("keeps repayment available even after passport registration is removed", async function () {
+    const fixture = await loadFixture(deployVaultFixture);
+    const { member, musd, passport, vault } = fixture;
+
+    await depositAndApproveCredit(fixture, ethers.parseEther("50000"));
+    await vault.connect(member).borrow(ethers.parseEther("1000"));
+    await passport.setRegistered(member.address, false);
+
+    const [, , totalDebt] = await vault.debtOf(member.address);
+    await musd.mint(member.address, totalDebt);
+    await musd.connect(member).approve(vault.target, totalDebt);
+
+    await expect(vault.connect(member).repay(totalDebt)).to.emit(vault, "Repaid");
+  });
+
+  it("blocks new borrowing when the projected protocol TCR would enter recovery mode", async function () {
+    const fixture = await loadFixture(deployVaultFixture);
+    const { owner, member, governor, vault } = fixture;
+
+    await vault.connect(owner).setRiskParameters(2000, 8000, 12000);
+    await depositAndApproveCredit(fixture, ethers.parseEther("80000"));
+
+    await expect(vault.connect(member).borrow(ethers.parseEther("70000"))).to.be.revertedWith(
+      "BlockCoopVault: recovery mode active"
+    );
+
+    await expect(vault.connect(member).borrow(ethers.parseEther("65000"))).to.emit(vault, "Borrowed");
+    expect(await vault.inRecoveryMode()).to.equal(false);
   });
 });

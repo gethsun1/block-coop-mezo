@@ -1,8 +1,31 @@
-node_modules
-artifacts
-cache
-coverage
-dist
-.env
-.DS_Store
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
 
+# Testing
+coverage/
+
+# Production
+build/
+dist/
+
+# Env / Secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Hardhat
+artifacts/
+cache/
+
+# OS
+.DS_Store

@@ -11,7 +11,7 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
 import {IBtcPriceOracle} from "./interfaces/IBtcPriceOracle.sol";
 import {IMUSD} from "./interfaces/IMUSD.sol";
-import {IMezoPassport} from "./interfaces/IMezoPassport.sol";
+import {IPassport} from "./interfaces/IPassport.sol";
 import {IReserveFund} from "./interfaces/IReserveFund.sol";
 import {IVault} from "./interfaces/IVault.sol";
 
@@ -22,6 +22,8 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
     uint256 public constant FIXED_RATE_BPS = 100;
     uint256 public constant ACC_PRECISION = 1e18;
     uint256 public constant YEAR = 365 days;
+    uint256 public constant RECOVERY_MODE_TCR_BPS = 15_000;
+    uint256 public constant LIQUIDATION_GAS_COMPENSATION = 200e18;
 
     struct Position {
         uint256 shares;
@@ -39,10 +41,11 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
     IERC20Metadata public immutable wrappedBtc;
     IMUSD public immutable musd;
 
-    IMezoPassport public passport;
+    IPassport public passportRegistry;
     IReserveFund public reserveFund;
     IBtcPriceOracle public btcPriceOracle;
 
+    address public PASSPORT_REGISTRY_ADDRESS;
     address public governor;
     address public treasury;
 
@@ -55,6 +58,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
     uint256 public totalWrappedCollateral;
     uint256 public totalNormalizedCollateral;
     uint256 public totalOutstandingPrincipal;
+    uint256 public totalAccruedInterestOutstanding;
     uint256 public totalMUSDMinted;
     uint256 public totalInterestCollected;
     uint256 public totalReserveAllocated;
@@ -64,6 +68,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
     uint256 public immutable wrappedBtcScale;
 
     mapping(address => Position) private positions;
+    mapping(address => uint64) private coopJoinedAt;
 
     event GovernorUpdated(address indexed oldGovernor, address indexed newGovernor);
     event TreasuryUpdated(address indexed oldTreasury, address indexed newTreasury);
@@ -98,6 +103,14 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         _;
     }
 
+    modifier checkPassport() {
+        require(
+            IPassport(PASSPORT_REGISTRY_ADDRESS).isRegistered(msg.sender),
+            "BlockCoopVault: passport not registered"
+        );
+        _;
+    }
+
     constructor(
         address owner_,
         address wrappedBtc_,
@@ -118,7 +131,8 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
 
         wrappedBtc = IERC20Metadata(wrappedBtc_);
         musd = IMUSD(musd_);
-        passport = IMezoPassport(passport_);
+        passportRegistry = IPassport(passport_);
+        PASSPORT_REGISTRY_ADDRESS = passport_;
         reserveFund = IReserveFund(reserveFund_);
         governor = governor_;
         treasury = treasury_;
@@ -134,7 +148,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         liquidationThresholdBps = 12_000;
     }
 
-    receive() external payable {
+    receive() external payable onlyVerifiedMember whenNotPaused nonReentrant {
         _depositNative(msg.sender, msg.value);
     }
 
@@ -160,8 +174,9 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
 
     function setPassport(address newPassport) external onlyOwner {
         require(newPassport != address(0), "BlockCoopVault: zero passport");
-        emit PassportUpdated(address(passport), newPassport);
-        passport = IMezoPassport(newPassport);
+        emit PassportUpdated(PASSPORT_REGISTRY_ADDRESS, newPassport);
+        passportRegistry = IPassport(newPassport);
+        PASSPORT_REGISTRY_ADDRESS = newPassport;
     }
 
     function setReserveFund(address newReserveFund) external onlyOwner {
@@ -195,6 +210,14 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
 
     function depositNative() external payable onlyVerifiedMember whenNotPaused nonReentrant {
         _depositNative(msg.sender, msg.value);
+    }
+
+    function joinCoop() external checkPassport whenNotPaused nonReentrant {
+        require(coopJoinedAt[msg.sender] == 0, "BlockCoopVault: coop already joined");
+
+        coopJoinedAt[msg.sender] = uint64(block.timestamp);
+
+        emit CoopJoined(msg.sender, block.timestamp);
     }
 
     function depositWrapped(uint256 amount) external onlyVerifiedMember whenNotPaused nonReentrant {
@@ -276,26 +299,33 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         emit CollateralWithdrawn(msg.sender, nativeAmount, wrappedAmount, sharesToBurn);
     }
 
-    function borrow(uint256 amount) external onlyVerifiedMember whenNotPaused nonReentrant {
+    function borrow(uint256 amount) external onlyVerifiedMember checkPassport whenNotPaused nonReentrant {
         require(amount > 0, "BlockCoopVault: zero amount");
+        require(_hasJoinedCoop(msg.sender), "BlockCoopVault: coop not joined");
 
         Position storage position = positions[msg.sender];
         require(position.normalizedCollateral > 0, "BlockCoopVault: no collateral");
 
         _accrueInterest(msg.sender);
 
+        uint256 debtToBook = amount + LIQUIDATION_GAS_COMPENSATION;
         uint256 availableLine = _availableCredit(position);
-        require(amount <= availableLine, "BlockCoopVault: credit limit exceeded");
+        require(debtToBook <= availableLine, "BlockCoopVault: credit limit exceeded");
+        require(
+            _projectedTotalCollateralRatioBps(debtToBook) >= RECOVERY_MODE_TCR_BPS,
+            "BlockCoopVault: recovery mode active"
+        );
 
-        position.principalDebt += amount;
+        position.principalDebt += debtToBook;
         position.lastAccruedAt = uint64(block.timestamp);
 
         require(_isPositionHealthy(position), "BlockCoopVault: position unsafe");
 
-        totalOutstandingPrincipal += amount;
-        totalMUSDMinted += amount;
+        totalOutstandingPrincipal += debtToBook;
+        totalMUSDMinted += debtToBook;
 
         musd.mint(msg.sender, amount);
+        musd.mint(address(this), LIQUIDATION_GAS_COMPENSATION);
 
         emit Borrowed(msg.sender, amount, FIXED_RATE_BPS, _debtBalance(position));
         emit PositionHealthUpdated(
@@ -306,7 +336,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         );
     }
 
-    function repay(uint256 amount) external onlyVerifiedMember whenNotPaused nonReentrant {
+    function repay(uint256 amount) external whenNotPaused nonReentrant {
         require(amount > 0, "BlockCoopVault: zero amount");
 
         Position storage position = positions[msg.sender];
@@ -443,6 +473,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
 
     function setCreditLimit(address member, uint256 newLimit) external onlyGovernor {
         require(member != address(0), "BlockCoopVault: zero member");
+        require(_hasJoinedCoop(member), "BlockCoopVault: coop not joined");
         uint256 oldLimit = positions[member].creditLimit;
         positions[member].creditLimit = newLimit;
         emit CreditLimitUpdated(member, oldLimit, newLimit, msg.sender);
@@ -512,12 +543,27 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         return _valueInMUSD(totalNormalizedCollateral);
     }
 
-    function isActiveMember(address member) external view returns (bool) {
-        Position storage position = positions[member];
-        return _isVerifiedMember(member) && (position.shares > 0 || position.creditLimit > 0);
+    function totalCollateralRatioBps() public view returns (uint256) {
+        uint256 debt = _totalSystemDebt();
+        if (debt == 0) {
+            return type(uint256).max;
+        }
+        return (totalValueLocked() * BASIS_POINTS) / debt;
     }
 
-    function _depositNative(address member, uint256 amount) internal whenNotPaused nonReentrant {
+    function inRecoveryMode() public view returns (bool) {
+        return totalCollateralRatioBps() < RECOVERY_MODE_TCR_BPS;
+    }
+
+    function isActiveMember(address member) external view returns (bool) {
+        return _isVerifiedMember(member) && _hasJoinedCoop(member);
+    }
+
+    function joinedCoopAt(address member) external view returns (uint256) {
+        return coopJoinedAt[member];
+    }
+
+    function _depositNative(address member, uint256 amount) internal whenNotPaused {
         require(_isVerifiedMember(member), "BlockCoopVault: member not verified");
         require(amount > 0, "BlockCoopVault: zero amount");
 
@@ -574,7 +620,11 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
             return;
         }
 
-        position.accruedInterest += (position.principalDebt * FIXED_RATE_BPS * elapsed) / BASIS_POINTS / YEAR;
+        uint256 accrued = (position.principalDebt * FIXED_RATE_BPS * elapsed) / BASIS_POINTS / YEAR;
+        if (accrued > 0) {
+            position.accruedInterest += accrued;
+            totalAccruedInterestOutstanding += accrued;
+        }
         position.lastAccruedAt = uint64(block.timestamp);
     }
 
@@ -609,6 +659,7 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
 
     function _allocateInterest(address member, Position storage position, uint256 interestPayment) internal {
         position.accruedInterest -= interestPayment;
+        totalAccruedInterestOutstanding -= interestPayment;
         totalInterestCollected += interestPayment;
 
         uint256 reserveCut = (interestPayment * reserveBps) / BASIS_POINTS;
@@ -665,6 +716,18 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
         return _collateralRatioBps(position) >= liquidationThresholdBps;
     }
 
+    function _totalSystemDebt() internal view returns (uint256) {
+        return totalOutstandingPrincipal + totalAccruedInterestOutstanding;
+    }
+
+    function _projectedTotalCollateralRatioBps(uint256 additionalDebt) internal view returns (uint256) {
+        uint256 projectedDebt = _totalSystemDebt() + additionalDebt;
+        if (projectedDebt == 0) {
+            return type(uint256).max;
+        }
+        return (totalValueLocked() * BASIS_POINTS) / projectedDebt;
+    }
+
     function _normalizeWrapped(uint256 amount) internal view returns (uint256) {
         if (amount == 0) {
             return 0;
@@ -682,6 +745,10 @@ contract BlockCoopVault is Ownable2Step, ReentrancyGuard, Pausable, IVault {
     }
 
     function _isVerifiedMember(address account) internal view returns (bool) {
-        return passport.isVerified(account) && passport.isMember(account);
+        return passportRegistry.isRegistered(account);
+    }
+
+    function _hasJoinedCoop(address account) internal view returns (bool) {
+        return coopJoinedAt[account] != 0;
     }
 }

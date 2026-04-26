@@ -1,0 +1,114 @@
+{
+  "network": "mezoTestnet",
+  "chainId": 31611,
+  "deployedAt": "2026-04-22T19:30:08.914Z",
+  "governanceMode": "direct",
+  "deployer": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "owner": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "treasury": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "initialGovernor": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "finalGovernor": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "components": {
+    "musd": {
+      "address": "0x6f6c3d8a876FcF64d5deb2eA92662d4eAcD1359d",
+      "contractName": "contracts/mocks/MockMUSD.sol:MockMUSD",
+      "source": "deployed",
+      "constructorArguments": []
+    },
+    "wrappedBtc": {
+      "address": "0xBe02ac95277E525f2eF3bD9dAa965dcB149f73eA",
+      "contractName": "contracts/mocks/MockERC20.sol:MockERC20",
+      "source": "deployed",
+      "constructorArguments": [
+        "BlockCoop Wrapped BTC",
+        "bcWBTC",
+        8
+      ]
+    },
+    "passportRegistry": {
+      "address": "0x3676B8BfF68776C26b064f0957A5CF968fCf125B",
+      "contractName": "contracts/PassportRegistry.sol:PassportRegistry",
+      "source": "deployed",
+      "constructorArguments": [
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9"
+      ]
+    },
+    "btcPriceOracle": {
+      "address": "0x1ef23B2c71666eed7acB748EF2ddF1E2cCA5495f",
+      "contractName": "contracts/mocks/MockBtcPriceOracle.sol:MockBtcPriceOracle",
+      "source": "deployed",
+      "constructorArguments": [],
+      "mockPriceE18": "100000000000000000000000"
+    },
+    "reserveFund": {
+      "address": "0x241e5D050071B3096747b82A990eBF5149a390E5",
+      "source": "deployed"
+    },
+    "blockCoopVault": {
+      "address": "0xcfb10d6703221a093635370Ec0C9eb9C757A9Fde",
+      "source": "deployed"
+    },
+    "coopGovernor": {
+      "address": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+      "source": "external-eoa"
+    }
+  },
+  "verificationTargets": [
+    {
+      "name": "ReserveFund",
+      "contract": "contracts/ReserveFund.sol:ReserveFund",
+      "address": "0x241e5D050071B3096747b82A990eBF5149a390E5",
+      "constructorArguments": [
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+        "0x6f6c3d8a876FcF64d5deb2eA92662d4eAcD1359d",
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9"
+      ]
+    },
+    {
+      "name": "BlockCoopVault",
+      "contract": "contracts/BlockCoopVault.sol:BlockCoopVault",
+      "address": "0xcfb10d6703221a093635370Ec0C9eb9C757A9Fde",
+      "constructorArguments": [
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+        "0xBe02ac95277E525f2eF3bD9dAa965dcB149f73eA",
+        "0x6f6c3d8a876FcF64d5deb2eA92662d4eAcD1359d",
+        "0x3676B8BfF68776C26b064f0957A5CF968fCf125B",
+        "0x241e5D050071B3096747b82A990eBF5149a390E5",
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+        "0x1ef23B2c71666eed7acB748EF2ddF1E2cCA5495f"
+      ]
+    },
+    {
+      "name": "MockWrappedBtc",
+      "contract": "contracts/mocks/MockERC20.sol:MockERC20",
+      "address": "0xBe02ac95277E525f2eF3bD9dAa965dcB149f73eA",
+      "constructorArguments": [
+        "BlockCoop Wrapped BTC",
+        "bcWBTC",
+        8
+      ]
+    },
+    {
+      "name": "MockMUSD",
+      "contract": "contracts/mocks/MockMUSD.sol:MockMUSD",
+      "address": "0x6f6c3d8a876FcF64d5deb2eA92662d4eAcD1359d",
+      "constructorArguments": []
+    },
+    {
+      "name": "PassportRegistry",
+      "contract": "contracts/PassportRegistry.sol:PassportRegistry",
+      "address": "0x3676B8BfF68776C26b064f0957A5CF968fCf125B",
+      "constructorArguments": [
+        "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9"
+      ]
+    },
+    {
+      "name": "MockBtcPriceOracle",
+      "contract": "contracts/mocks/MockBtcPriceOracle.sol:MockBtcPriceOracle",
+      "address": "0x1ef23B2c71666eed7acB748EF2ddF1E2cCA5495f",
+      "constructorArguments": []
+    }
+  ]
+}

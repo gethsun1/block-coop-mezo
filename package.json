@@ -6,6 +6,9 @@
   "scripts": {
     "compile": "hardhat compile",
     "clean": "hardhat clean",
+    "deploy:mezo": "hardhat run scripts/deploy_mezo.js --network mezoTestnet",
+    "test": "hardhat test",
+    "verify:mezo": "hardhat run scripts/verify_mezo.js --network mezoTestnet",
     "simulate:borrow": "node scripts/tenderly/simulate-borrow-edge-case.js",
     "simulate:default": "node scripts/tenderly/simulate-default-stress.js",
     "simulate:reserve": "node scripts/tenderly/simulate-reserve-depletion.js"
@@ -19,4 +22,3 @@
     "@openzeppelin/contracts": "^5.2.0"
   }
 }
-

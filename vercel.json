@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "buildCommand": "./build_web.sh",
+  "outputDirectory": "mobile/build/web",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

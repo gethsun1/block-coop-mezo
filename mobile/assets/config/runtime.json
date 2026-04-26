@@ -1,0 +1,21 @@
+{
+  "rpcUrl": "https://spectrum-01.simplystaking.xyz/cWducnl3d2otMDEtYmM3MWViYmY/H1RXL9TXCXKW9Q/mezo/testnet/",
+  "walletRpcUrl": "https://spectrum-01.simplystaking.xyz/cWducnl3d2otMDEtYmM3MWViYmY/H1RXL9TXCXKW9Q/mezo/testnet/",
+  "walletExtraRpcUrls": [
+    "https://rpc.test.mezo.org/"
+  ],
+  "chainId": 31611,
+  "explorerBaseUrl": "https://explorer.test.mezo.org",
+  "ownerAddress": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "vaultAddress": "0xcfb10d6703221a093635370Ec0C9eb9C757A9Fde",
+  "reserveAddress": "0x241e5D050071B3096747b82A990eBF5149a390E5",
+  "governorAddress": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "musdAddress": "0x6f6c3d8a876FcF64d5deb2eA92662d4eAcD1359d",
+  "wrappedBtcAddress": "0xBe02ac95277E525f2eF3bD9dAa965dcB149f73eA",
+  "passportRegistryAddress": "0x3676B8BfF68776C26b064f0957A5CF968fCf125B",
+  "btcPriceOracleAddress": "0x1ef23B2c71666eed7acB748EF2ddF1E2cCA5495f",
+  "governanceMode": "direct",
+  "defaultMemberAddress": "0x075823CffDD46A492A971Cf98D57FB35A5912Ec9",
+  "signerPrivateKey": "",
+  "reownProjectId": "243c1b519defadeda319cf16ae0cbedb"
+}

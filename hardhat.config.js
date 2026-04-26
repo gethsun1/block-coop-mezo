@@ -26,6 +26,20 @@ module.exports = {
       chainId: 31611,
       accounts: PRIVATE_KEY ? [PRIVATE_KEY] : []
     }
+  },
+  etherscan: {
+    apiKey: {
+      mezoTestnet: process.env.ETHERSCAN_API_KEY || "mezo-testnet"
+    },
+    customChains: [
+      {
+        network: "mezoTestnet",
+        chainId: 31611,
+        urls: {
+          apiURL: "https://explorer.test.mezo.org/api/",
+          browserURL: "https://explorer.test.mezo.org"
+        }
+      }
+    ]
   }
 };
-
