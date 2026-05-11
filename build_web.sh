@@ -9,10 +9,12 @@ export PATH="$PATH:$FLUTTER_ROOT/bin"
 if ! command -v flutter &> /dev/null; then
   echo "Flutter not found. Installing stable channel..."
   git clone https://github.com/flutter/flutter.git -b stable --depth 1 "$FLUTTER_ROOT"
-  flutter doctor -v
 fi
 
-# Build the web application
+# Ensure web is enabled and fetch dependencies
+flutter config --enable-web
 cd mobile
 flutter pub get
-flutter build web --release --web-renderer canvaskit
+
+# Build the web application (Simplified command to avoid renderer flag issues)
+flutter build web --release
